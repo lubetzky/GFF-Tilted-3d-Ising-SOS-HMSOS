@@ -1,0 +1,120 @@
+-- Copyright (c) 2026 Benoît Laslier and Eyal Lubetzky. All rights reserved.
+-- Released under Apache 2.0 license as described in the file LICENSE.
+module
+
+public import TiltedIsing.Impl.RG.CommonSignedTreeTorusT3PartitionExportComparisonMemberAssembly
+public import TiltedIsing.Impl.RG.CommonSignedTreeTorusT3PartitionExportStopped
+import TiltedIsing.Impl.RG.CommonSignedTreeTorusT3PartitionExportComparisonOrdinaryLinear
+import TiltedIsing.Impl.Transfer.HmsosSampledExteriorComparisonNorm
+import TiltedIsing.Impl.RG.CommonSignedTreeTorusT3PartitionExportStoppedCommonRate
+
+public section
+
+namespace TiltedIsing.Impl.RG.Packet3
+
+open Dimers Filter Grassmann Lozenge Transfer Weak51
+open scoped ENNReal
+
+local instance stoppedP188MemberReadoutOrder : LinearOrder FieldOccurrence :=
+  inferInstanceAs (LinearOrder (Fin 4 ×ₗ (ℤ ×ₗ ℤ)))
+
+/-- Select one run and apply the stopped finite-source comparison after a
+single cold threshold, for every slope, weight, site enumeration and support. -/
+theorem s8Stopped_p188MemberReadouts_of_selectedComparison
+    {F : Family} (hF : Admissible F) {W : CoefficientRgCompactLiquidWeightSet}
+    (S : S8Selection F W) (hW : Nonempty W.weights)
+    (hL : FreeLiquidLawExistenceInput) (hP : HoneycombTorusParitySignInput)
+    {a : ℝ} {pressure : {x : ℝ // 0 < x}}
+    (hShort : S8SelectedShortCaps S a pressure.val) (hG : S8SelectedReceiverGuards S pressure)
+    (hScaleCaps : S8SelectedSourcedPrefixScaleCaps S hL hP pressure)
+    (hMarked : S8SelectedPositiveMarkedRadius S) (C : JetFlowConstants) (hρ : 2 ≤ C.ρ)
+    {I lo ci cg BFlow Buv rate ePoint Kpoint Cp : ℝ}
+    (hH : 1 ≤ S.H.val) (hI : 1 ≤ I) (hInv : 16 * S.support.val ≤ I)
+    (hlo : 0 < lo) (hcg : 0 < cg) (hBFlow : 0 < BFlow) (hBuv : 0 ≤ Buv) (hRate : 0 < rate)
+    (hPreflight : S8SelectedStoppedPreflightLegacy S hL hP lo hlo)
+    (hSampled : S8SelectedStoppedSampledReserveAt S lo I C) (hMatch : S8SelectedCausalMatch S BFlow)
+    (hScalarScale : S.s.val ≤ (s8StoppedScalarSupportScale S.support).val)
+    {extBound : ℝ} {hExt : 0 < extBound}
+    {hFree : ∀ i : W.weights, pressure.val ≤ freeDimerPressure i.val}
+    (hComparison : S8SelectedExplicitComparisonCaps S hL hP pressure hlo
+      hExt (zero_lt_one.trans_le C.rho_ge_one) hFree)
+    (hNative : S8SelectedNativeComparison S lo I ci cg)
+    (hWindows : ∀ᶠ β : ℝ in atTop,
+      ∀ (hβ : β ∈ (F.D.slice β).betaRange), ∃ Nwin : ℕ,
+        ∀ (ξ : F.K) (i : W.weights)
+          (y : DressedSourceParameter S.s.val S.b) (sites : ℕ ≃ HexCoord),
+          ‖y.val‖ ≤ S.Y * coefficientRgMovingScale S.Cd S.cd β →
+          ∀ hw : S8MarkedAt hβ ξ i y sites, S8NativeWindowsAt hβ ξ i y sites hw Nwin Buv rate)
+    (hePoint : 0 < ePoint) (hKpoint : C.κ ≤ Kpoint) (hCp : 0 < Cp)
+    (hPoint : ∀ {β x y : ℝ} {hb : β ∈ (F.D.slice β).betaRange} {hx : (x, y) ∈ F.K}
+      {w : LiquidHoneycombWeights} {d : ℝ} (T : Packet8NativeTrajectoryAt hb hx w d),
+      T.support = S.support.val → T.scale = S.s → (∀ j, |T.normalization.z j| ≤ ePoint) →
+      ∀ j (l m : JetLeg) (z : ℤ × ℤ),
+        ‖(sourceRGShellPairing T.native (T.shells j)).value (l, z) (m, 0)‖ *
+          jetKernelOneStepLineWeight Kpoint (infraredScale T.native.shell j) z ≤
+          Cp * (infraredScale T.native.shell j) ^ (1 + (l.2.order + m.2.order))) :
+    ∃ P : P188.Selection F W S.support,
+      P.B = S.Cd ∧ P.q = S.cd ∧ P.s = S.s ∧ P.b = S.b ∧
+      HEq P.P S.P ∧ P.ε = S.ε ∧ P.a = S.A ∧
+      ∃ (start : ℝ) (hStart : P.start ≤ start),
+      ∀ β (hβ : start ≤ β) (ξ : F.K) (i : W.weights) (sites : ℕ ≃ HexCoord),
+        let T := P188.run P β (hStart.trans hβ) ξ i sites
+        T.IsMatched ∧ ∃ R : Packet10SectorStoppedNativeReadout T,
+          PhysicalT3SourceAt (P.cold β (hStart.trans hβ))
+            (coefficientRgSlopeMemSlice F.range ξ.property β) i.val
+            (rgDressedFourierDispersion (sourceFastSetup (T.packetOne.fast T.weight) T.parameter))
+            R.vacuum (fun E => (R.response E).limit) R.radius R.error R.size S.H.val := by
+  obtain ⟨P, K, cPlanar, Eseed, Etrim, hB, hq, hs, hb, hPacket, hε, ha,
+    _, hPlanar, hEseed, hEtrim, hK, hCalc, hCost, hDegree, hRun⟩ :=
+    s8Stopped_exists_p188Selection_of_selectedCausalMatch hF hG hPreflight C hSampled hBFlow.le hMatch
+  obtain ⟨_, _, _, _, _, _, _, hκS, hCρ, _⟩ := hSampled
+  have hρS : C.ρ ≤ S.ρ := by
+    have hρpos := zero_lt_one.trans_le C.rho_ge_one
+    exact (show C.ρ ≤ 2 * C.ρ by linarith only [hρpos]).trans hCρ
+  obtain ⟨d₀, MOrd, hd₀, hMOrd, hOrdinary⟩ :=
+    Packet8NativeTrajectoryAt.nativePrepared_allOrdinaryCaps_of_coldMatch_and_seedCaps
+      C hCalc (S := Eseed) (E := Etrim) hBFlow.le
+  have hCold := (firstBulkRate_tendsto_zero S.Cd S.cd S.cd.property).eventually_le_const hd₀
+  have hCommon :=
+    s8Stopped_commonRateShells_of_selectedBounds S hBFlow.le hePoint C.κ_pos.le hKpoint hPoint
+      (c₁ := C.c₁) (cPlanar := cPlanar)
+  have hRead :=
+    s8Stopped_memberReadout_of_uniformComparisonRows hF S hW hL hP hShort hG hScaleCaps
+      hMarked C hκS hρS hρ hH hI hInv hlo hCp hPlanar hCost hDegree hCalc hMOrd.le
+      hBuv hRate hBFlow hEtrim.le hcg hPreflight hScalarScale hComparison hNative hWindows
+  have hReady := (eventually_ge_atTop P.start).and (hCold.and (hCommon.and hRead))
+  obtain ⟨start, hAt⟩ := eventually_atTop.mp hReady
+  have hStart := (hAt start le_rfl).1
+  refine ⟨P, hB, hq, hs, hb, hPacket, hε, ha, start, hStart, ?_⟩
+  cases P with
+  | mk eps s b packet a B q startP cold pick =>
+    dsimp only at hB hq hs hb hε ha hPacket
+    subst B q s b eps a
+    have hp := eq_of_heq hPacket
+    subst packet
+    intro β hβ ξ i sites T
+    have hAt := hAt β hβ
+    let h := hStart.trans hβ
+    obtain ⟨hy, hMatched, hScale, hFinite, hSeed, κFlow, ρFlow, flow, hInitial, hCausal,
+      hFlow, hD, hHist, hZ, hTrim, hRatio, hShell⟩ := hRun β h ξ i sites
+    obtain ⟨hLine, hPoint⟩ := hAt.2.2.1 T flow rfl hScale hZ hFlow hD hK (fun j => (hShell j).1)
+    have hs₀ : 0 < infraredScale T.native.shell 0 :=
+      div_pos T.native.shell.dStar.property (pow_pos zero_lt_two _)
+    have hρpos := zero_lt_one.trans_le C.rho_ge_one
+    have hSeed' : T.compensated.normAt (Real.sqrt 2 * C.κ) C.ρ (infraredScale T.native.shell 0) ≤
+        ENNReal.ofReal (Eseed * coefficientRgMovingScale S.Cd S.cd β) := calc
+      _ ≤ T.compensated.normAt (Real.sqrt 2 * C.κ) (2 * C.ρ) (infraredScale T.native.shell 0) :=
+        T.compensated.normAt_le_of_degreeWeight_le hs₀.le hρpos.le (by linarith only [hρpos])
+      _ ≤ T.compensated.normAt (2 * C.κ) (2 * C.ρ) (infraredScale T.native.shell 0) :=
+        T.compensated.normAt_le_of_spatialWeight_le hs₀.le
+          (mul_le_mul_of_nonneg_right (Real.sqrt_le_iff.mpr (by norm_num)) C.κ_pos.le)
+      _ ≤ _ := hSeed
+    have hOrd j := hOrdinary T hMatched flow (by norm_num [criticalHistoryExponent])
+      hFlow hD hAt.2.1 hHist hZ hSeed' hTrim (hShell 0).2.1 (fun k => (hShell k).2.2) j
+    let choice := pick β h ξ i sites
+    refine ⟨hMatched, ?_⟩
+    exact hAt.2.2.2 (cold β h) ξ i choice.1.val sites hy choice.1.property choice.2
+      hMatched hFinite hRatio hLine hPoint (fun j => (hOrd j).1) (fun j => (hOrd j).2)
+      ⟨κFlow, ρFlow, flow, hInitial, hCausal, hFlow, hD, hHist, hZ, hTrim⟩
+
+end TiltedIsing.Impl.RG.Packet3

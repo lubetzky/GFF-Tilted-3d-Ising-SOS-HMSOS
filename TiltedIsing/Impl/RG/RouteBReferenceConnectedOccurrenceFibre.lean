@@ -1,0 +1,232 @@
+-- Copyright (c) 2026 Benoît Laslier and Eyal Lubetzky. All rights reserved.
+-- Released under Apache 2.0 license as described in the file LICENSE.
+module
+
+public import TiltedIsing.Impl.RG.RouteBReferenceGroupedPlaneWords
+public import TiltedIsing.Impl.RG.RouteBReferenceOccurrenceCut
+public import TiltedIsing.Impl.RG.RouteBReferenceOccurrenceOwners
+
+/-! # Enumerating the actual positive connected occurrences by cuts -/
+
+public section
+
+open TiltedIsing.Impl.Reference.Packet7R1
+
+namespace TiltedIsing.Impl.RG.Weak51.FiniteWindow.TwoRun.PlaneContract
+
+/-- All the field-positive occurrences with at least two input words. -/
+abbrev Packet9RouteBConnectedOccurrence (m : ℕ) :=
+  Σ f : {n : ℕ // 0 < n}, Σ out : Fin f.val → SelectedPlaneLeg,
+    {d : SelectedPlaneShape (m := m) out // 0 < d.r}
+
+/-- Enumerate the positive connected occurrences attached to a grouped
+cut by the exterior permutation. -/
+@[expose] noncomputable def packet9RouteB_connectedCutOccurrence {m : ℕ}
+    (q : Packet9RouteBConnectedCutIndex m)
+    (π : Equiv.Perm (Fin (finiteWindowGroupedCut q.2.2.1 q.2.2.2).degree)) :
+    Packet9RouteBConnectedOccurrence m :=
+  let ⟨n,alloc,p,cut⟩ := q
+  let K := finiteWindowGroupedCut p cut
+  ⟨⟨K.degree,K.degree_pos⟩, _, ⟨finiteWindowRetainedShape
+    (fun i => (p i).1.property.1) (fun i => (p i).1.property.2) (fun i => (p i).2) K
+    (finiteWindowAllocationSlots alloc) (finiteWindowAllocationSlots_strictMono alloc) π,
+    Nat.succ_pos n⟩⟩
+
+private theorem orderedSourcePackage_eq {r m : ℕ}
+    {src dst : Fin r → ℕ} {keep : Fin m ≃ Σ i, Fin (src i)}
+    {keep' : Fin m ≃ Σ i, Fin (dst i)} (h : ∀ i, src i = dst i)
+    (hh : keep.trans (Equiv.sigmaCongrRight fun i => finCongr (h i)) = keep') :
+    (⟨src,keep⟩ : Σ d : Fin r → ℕ, Fin m ≃ Σ i, Fin (d i)) = ⟨dst,keep'⟩ := by
+  have hs := funext h
+  subst dst
+  have he : (Equiv.sigmaCongrRight fun i => finCongr (h i)) = Equiv.refl _ := by
+    apply Equiv.ext
+    rintro ⟨i,k⟩
+    change (⟨i,Fin.cast (h i) k⟩ : Σ i, Fin (src i)) = ⟨i,k⟩
+    exact congrArg (Sigma.mk i) (Fin.ext rfl)
+  rw [he, Equiv.trans_refl] at hh
+  cases hh
+  rfl
+
+private abbrev RestrictedOccurrence (m : ℕ) (P : ℕ → Prop) :=
+  Σ f : {n : ℕ // 0 < n}, Σ out : Fin f.val → SelectedPlaneLeg,
+    {d : SelectedPlaneShape (m := m) out // P d.r}
+
+private abbrev RestrictedCut (m : ℕ) (P : ℕ → Prop) :=
+  Σ r : {r : ℕ // P r}, (Fin m → Fin (r.val+1)) × FiniteWindowGroupedCutIndex r.val
+
+private noncomputable def restrictedCutOccurrence {m : ℕ} {P : ℕ → Prop} (q : RestrictedCut m P)
+    (π : Equiv.Perm (Fin (finiteWindowGroupedCut q.2.2.1 q.2.2.2).degree)) :
+    RestrictedOccurrence m P :=
+  let ⟨⟨_,hr⟩,alloc,p,cut⟩ := q
+  let K := finiteWindowGroupedCut p cut
+  ⟨⟨K.degree,K.degree_pos⟩, _, ⟨finiteWindowRetainedShape
+    (fun i => (p i).1.property.1) (fun i => (p i).1.property.2) (fun i => (p i).2) K
+    (finiteWindowAllocationSlots alloc) (finiteWindowAllocationSlots_strictMono alloc) π, hr⟩⟩
+
+private theorem restrictedCutOccurrence_surjective (m : ℕ) (P : ℕ → Prop) :
+    Function.Surjective (fun p : Σ q : RestrictedCut m P,
+      Equiv.Perm (Fin (finiteWindowGroupedCut q.2.2.1 q.2.2.2).degree) =>
+      restrictedCutOccurrence p.1 p.2) := by
+  rintro ⟨⟨t,ht⟩,out,⟨⟨r,f,hf,hp,src,legs,q,pick,keep,hKeep,hb,hw,hbo,hwo,hOut⟩,hr⟩⟩
+  let p : Fin (r+1) → SelectedScalarInputWord := fun i => ⟨⟨f i,hf i,hp i⟩,legs i⟩
+  let d : SelectedPlaneShape (m := m) out :=
+    ⟨r,f,hf,hp,src,legs,q,pick,keep,hKeep,hb,hw,hbo,hwo,hOut⟩
+  have hc := packet9RouteB_occurrence_existsUnique_groupedCut d ht
+  change ∃! cut : FiniteWindowPositiveCut p,
+    (finiteWindowGroupedCut p cut).pairs = q ∧ (finiteWindowGroupedCut p cut).degree = t ∧
+      ∀ i l, l ∈ cut.val i ↔ blockKind (pick.symm ⟨i,l⟩) = 2 at hc
+  obtain ⟨cut,⟨hPairs,hDegree,hSlots⟩,_⟩ := hc
+  clear d
+  let K := finiteWindowGroupedCut p cut
+  change K.pairs = q at hPairs
+  change K.degree = t at hDegree
+  subst q
+  subst t
+  obtain ⟨π,hPick,_⟩ := finiteWindowRetainedShape_exteriorFibre_of_slots
+    hf hp legs K keep hKeep pick hb hw hSlots hbo hwo
+  have hOut' : out = fun l => let a := K.pick (.inr (.inr (π l))); legs a.1 a.2 := by
+    funext l
+    rw [← hOut l, hPick]
+    rfl
+  subst out
+  subst pick
+  let owner (l : Fin m) := (keep l).1
+  obtain ⟨hSrc,hSlots⟩ := packet9RouteB_sourceSlots_eq_groupedAllocation src keep hKeep
+  let Package := {v : Σ d : Fin (r+1) → ℕ, Fin m ≃ Σ i, Fin (d i) //
+    ∀ i, StrictMono (fun l => v.2.symm ⟨i,l⟩)}
+  let v : Package := ⟨⟨src,keep⟩,hKeep⟩
+  let v' : Package := ⟨⟨_,finiteWindowAllocationSlots owner⟩,
+    finiteWindowAllocationSlots_strictMono owner⟩
+  have hv : v' = v := (Subtype.ext (orderedSourcePackage_eq hSrc hSlots)).symm
+  let realize (a : Package) : RestrictedOccurrence m P :=
+    ⟨⟨K.degree,K.degree_pos⟩, _, ⟨finiteWindowRetainedShape hf hp legs K a.val.2 a.property π,
+      hr⟩⟩
+  exact ⟨⟨⟨⟨r,hr⟩,owner,p,cut⟩,π⟩, congrArg realize hv⟩
+
+/-- Every actual connected occurrence with a positive field degree is
+generated by a retained subset and its exterior permutation. -/
+theorem packet9RouteB_connectedCutOccurrence_surjective (m : ℕ) :
+    Function.Surjective (fun p : Σ q : Packet9RouteBConnectedCutIndex m,
+      Equiv.Perm (Fin (finiteWindowGroupedCut q.2.2.1 q.2.2.2).degree) =>
+      packet9RouteB_connectedCutOccurrence p.1 p.2) := by
+  intro d
+  obtain ⟨⟨⟨⟨r,hr⟩,alloc,p,cut⟩,π⟩,h⟩ := restrictedCutOccurrence_surjective m (0 < ·) d
+  cases r with
+  | zero => omega
+  | succ n => exact ⟨⟨⟨n,alloc,p,cut⟩,π⟩,h⟩
+
+/-- The positive-field occurrences with exactly one input word. -/
+abbrev Packet9RouteBUnaryOccurrence (m : ℕ) :=
+  Σ f : {n : ℕ // 0 < n}, Σ out : Fin f.val → SelectedPlaneLeg,
+    {d : SelectedPlaneShape (m := m) out // d.r = 0}
+
+/-- Enumerate the unary outgoing occurrences of an actual grouped cut. -/
+@[expose] noncomputable def packet9RouteB_unaryCutOccurrence {m : ℕ} (q : FiniteWindowGroupedCutIndex 0)
+    (π : Equiv.Perm (Fin (finiteWindowGroupedCut q.1 q.2).degree)) :
+    Packet9RouteBUnaryOccurrence m :=
+  let K := finiteWindowGroupedCut q.1 q.2
+  let alloc : Fin m → Fin 1 := fun _ => 0
+  ⟨⟨K.degree,K.degree_pos⟩, _, ⟨finiteWindowRetainedShape
+    (fun i => (q.1 i).1.property.1) (fun i => (q.1 i).1.property.2) (fun i => (q.1 i).2) K
+    (finiteWindowAllocationSlots alloc) (finiteWindowAllocationSlots_strictMono alloc) π, rfl⟩⟩
+
+/-- The unary cut enumeration covers every positive-field occurrence
+with just one input word. -/
+theorem packet9RouteB_unaryCutOccurrence_surjective (m : ℕ) :
+    Function.Surjective (fun p : Σ q : FiniteWindowGroupedCutIndex 0,
+      Equiv.Perm (Fin (finiteWindowGroupedCut q.1 q.2).degree) =>
+      packet9RouteB_unaryCutOccurrence (m := m) p.1 p.2) := by
+  intro d
+  obtain ⟨⟨⟨⟨r,hr⟩,alloc,p,cut⟩,π⟩,h⟩ := restrictedCutOccurrence_surjective m (· = 0) d
+  change r = 0 at hr
+  subst r
+  have ha : alloc = (fun _ : Fin m => (0 : Fin 1)) := funext fun l => Fin.eq_zero (alloc l)
+  subst alloc
+  exact ⟨⟨⟨p,cut⟩,π⟩,h⟩
+
+/-- Positive ordinary occurrences enumerate the grouped cuts together with
+their exterior permutations. This includes the pairless carry. -/
+noncomputable def packet9RouteB_ordinaryCutOccurrenceEquiv :
+    (Σ q : (Σ r, FiniteWindowGroupedCutIndex r),
+      Equiv.Perm (Fin (finiteWindowGroupedCut q.2.1 q.2.2).degree)) ≃
+      (Σ f : {n : ℕ // 0 < n}, Σ out : Fin f.val → SelectedPlaneLeg,
+        {d : SelectedPlaneShape (m := 0) out // True}) := by
+  classical
+  let lift (q : Σ r, FiniteWindowGroupedCutIndex r) : RestrictedCut 0 (fun _ => True) :=
+    ⟨⟨q.1,trivial⟩,Fin.elim0,q.2⟩
+  let toOccurrence (x : Σ q : (Σ r, FiniteWindowGroupedCutIndex r),
+      Equiv.Perm (Fin (finiteWindowGroupedCut q.2.1 q.2.2).degree)) :=
+    restrictedCutOccurrence (lift x.1) x.2
+  let recover (x : RestrictedOccurrence 0 (fun _ => True)) : Σ r, FiniteWindowGroupedCutIndex r :=
+    let d := x.2.2.val
+    ⟨d.r, (fun i => ⟨⟨d.fields i,d.fields_even i,d.fields_positive i⟩,d.legs i⟩),
+      (packet9RouteB_occurrence_existsUnique_groupedCut d x.1.property).exists.choose⟩
+  have hRecover (q : Σ r, FiniteWindowGroupedCutIndex r)
+      (π : Equiv.Perm (Fin (finiteWindowGroupedCut q.2.1 q.2.2).degree)) :
+      recover (toOccurrence ⟨q,π⟩) = q := by
+    rcases q with ⟨r,p,cut⟩
+    let K := finiteWindowGroupedCut p cut
+    let d := (toOccurrence ⟨⟨r,p,cut⟩,π⟩).2.2.val
+    have hd := packet9RouteB_occurrence_existsUnique_groupedCut d K.degree_pos
+    have hCut : ∀ i l, l ∈ cut.val i ↔ blockKind (d.pick.symm ⟨i,l⟩) = 2 := by
+      intro i l
+      let e := blockPerm (finiteWindowRetainedCutPerms K).1 (finiteWindowRetainedCutPerms K).2 π
+      change l ∈ K.slots i ↔ blockKind (e.symm (K.pick.symm ⟨i,l⟩)) = 2
+      have he (a : Fin K.pairs ⊕ (Fin K.pairs ⊕ Fin K.degree)) :
+          blockKind (e.symm a) = blockKind a := by
+        rcases a with a | a | a <;> rfl
+      rw [he, finiteWindowRetainedSubset_mem_iff_external K i l]
+    have hc := hd.unique hd.exists.choose_spec ⟨rfl,rfl,hCut⟩
+    exact congrArg (fun u : FiniteWindowPositiveCut p =>
+      (⟨r,p,u⟩ : Σ r, FiniteWindowGroupedCutIndex r)) hc
+  refine Equiv.ofBijective toOccurrence ⟨?_,?_⟩
+  · rintro ⟨q,π⟩ ⟨q',τ⟩ h
+    have hq := (hRecover q π).symm.trans ((congrArg recover h).trans (hRecover q' τ))
+    subst q'
+    let K := finiteWindowGroupedCut q.2.1 q.2.2
+    have hπ : π = τ := by
+      ext l
+      let position (x : RestrictedOccurrence 0 (fun _ => True)) : ℕ × ℕ :=
+        if hl : l.val < x.1.val then
+          let a := x.2.2.val.pick (.inr (.inr ⟨l.val,hl⟩))
+          (a.1.val,a.2.val)
+        else 0
+      have hh := congrArg position h
+      have hv (e : Equiv.Perm (Fin K.degree)) : position (toOccurrence ⟨q,e⟩) =
+          let a := K.pick (.inr (.inr (e l)))
+          (a.1.val,a.2.val) := dite_eq_left l.isLt
+      change position (toOccurrence ⟨q,π⟩) = position (toOccurrence ⟨q,τ⟩) at hh
+      rw [hv π, hv τ] at hh
+      have hSlot : K.pick (.inr (.inr (π l))) = K.pick (.inr (.inr (τ l))) := by
+        generalize K.pick (.inr (.inr (π l))) = a at hh ⊢
+        generalize K.pick (.inr (.inr (τ l))) = b at hh ⊢
+        rcases a with ⟨i,a⟩
+        rcases b with ⟨k,b⟩
+        have hik : i = k := Fin.ext (congrArg Prod.fst hh)
+        subst k
+        exact congrArg (Sigma.mk i) (Fin.ext (congrArg Prod.snd hh))
+      exact congrArg Fin.val (Sum.inr.inj (Sum.inr.inj (K.pick.injective hSlot)))
+    subst τ
+    rfl
+  · intro x
+    obtain ⟨⟨⟨⟨r,hr⟩,alloc,p,cut⟩,π⟩,h⟩ := restrictedCutOccurrence_surjective 0 (fun _ => True) x
+    have ha : alloc = Fin.elim0 := Subsingleton.elim _ _
+    subst alloc
+    exact ⟨⟨⟨r,p,cut⟩,π⟩,h⟩
+
+/-- The ordinary enumeration assigns each cut its sorted fast slots and
+the given permutation of its retained slots. -/
+theorem packet9RouteB_ordinaryCutOccurrenceEquiv_apply
+    (q : Σ r, FiniteWindowGroupedCutIndex r)
+    (π : Equiv.Perm (Fin (finiteWindowGroupedCut q.2.1 q.2.2).degree)) :
+    let K := finiteWindowGroupedCut q.2.1 q.2.2
+    packet9RouteB_ordinaryCutOccurrenceEquiv ⟨q,π⟩ =
+      ⟨⟨K.degree,K.degree_pos⟩, _, ⟨finiteWindowRetainedShape
+        (fun i => (q.2.1 i).1.property.1) (fun i => (q.2.1 i).1.property.2)
+        (fun i => (q.2.1 i).2) K (finiteWindowAllocationSlots (Fin.elim0 : Fin 0 → Fin (q.1+1)))
+        (finiteWindowAllocationSlots_strictMono _) π, trivial⟩⟩ := by
+  rcases q with ⟨r,p,cut⟩
+  rfl
+
+end TiltedIsing.Impl.RG.Weak51.FiniteWindow.TwoRun.PlaneContract

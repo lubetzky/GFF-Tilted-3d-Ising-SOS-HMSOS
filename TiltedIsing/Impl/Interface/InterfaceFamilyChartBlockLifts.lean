@@ -1,0 +1,100 @@
+-- Copyright (c) 2026 Benoît Laslier and Eyal Lubetzky. All rights reserved.
+-- Released under Apache 2.0 license as described in the file LICENSE.
+module
+
+public import TiltedIsing.Impl.Interface.InterfaceFamilyChartComponents
+
+/-! # Common planar enlargements of the actual expanded components
+
+The first overlap partition transports the individual witness enlargements
+needed by both the window test and the second regrouping (§4 [`sec:model-grassmann`]).
+-/
+
+@[expose] public section
+namespace TiltedIsing.Impl.Interface
+open TiltedIsing.Impl.Tetris TiltedIsing.Impl.Lozenge TiltedIsing.Impl.Sos TiltedIsing.Impl.Transfer
+open scoped Classical
+noncomputable section
+
+/-- Each matched expanded component has a common planar enlargement,
+and the pairing preserves the full membership of its isolated atoms. -/
+theorem interfaceExpandedComponents_enlargements_of_chart_swap
+    {C₀ C₁ : ℕ} (U : InterfacePerturbation C₀) (V : InterfacePerturbation C₁) :
+    ∃ β₀ : ℝ, ∀ β : ℝ, β₀ ≤ β →
+    ∀ {n a b n' a' b' : ℕ+}
+    (M : RootingVolumeTorusTiling n a b) (M' : RootingVolumeTorusTiling n' a' b')
+    (B : Finset (InterfaceAtomOf M)) (B' : Finset (InterfaceAtomOf M'))
+    (ch : InterfaceHistoryChart n a b) (ch' : InterfaceHistoryChart n' a' b')
+    (P : Set OrientedReferenceFace)
+    (hψP : P ⊆ orientedReferenceFaces (interfaceReferenceSurface M').1)
+    (o : DiagonalPoint) (r : ℝ), 0 ≤ r → 6 * r + 4 < (n : ℝ) → 6 * r + 4 < (n' : ℝ) →
+    ∀ (e : ↥B ≃ ↥B'),
+    (∀ z : ↥B, Nonempty (InterfaceAtomChartSwap ch ch' P hψP o r z.1 (e z).1)) →
+    (∀ z : ↥B, ∀ H : InterfaceAtomChartSwap ch ch' P hψP o r z.1 (e z).1,
+      interfacePlanarExpandedAtomFaces H.history ⊆ P) →
+    ∀ (Q : Finset (HexVertex × HexVertex)),
+    (Q : Set (HexVertex × HexVertex)) ⊆ surfacePlaquetteImage (interfaceReferenceSurface M).1 →
+    (Q : Set (HexVertex × HexVertex)) ⊆ surfacePlaquetteImage (interfaceReferenceSurface M').1 →
+    Set.InjOn (projectPeriodicTile n a b) (Q : Set (HexVertex × HexVertex)) →
+    Set.InjOn (projectPeriodicTile n' a' b') (Q : Set (HexVertex × HexVertex)) →
+    SosLocalPlanarHistory.faceTile '' P ⊆ (Q : Set (HexVertex × HexVertex)) →
+    tilingClosure (surfacePlaquetteImage (interfaceReferenceSurface M).1)
+      (triangularBallUnion (lozengeCenter '' (SosLocalPlanarHistory.faceTile '' P)) (historyRadius β)) ⊆
+        (Q : Set (HexVertex × HexVertex)) →
+    InterfaceAtomsCompatible B →
+    Set.InjOn (quotientOrientedFace (tiltedTorusQuotientCarrier n a b)) P →
+    Set.InjOn (quotientOrientedFace (tiltedTorusQuotientCarrier n' a' b')) P →
+    historyRadius β ≤ interfaceCoverc * flatTorusSystole n a b →
+    historyRadius β ≤ interfaceCoverc * flatTorusSystole n' a' b' →
+    ∀ (A : Set OrientedReferenceFace),
+    A ⊆ orientedReferenceFaces (interfaceReferenceSurface M).1 →
+    A ⊆ orientedReferenceFaces (interfaceReferenceSurface M').1 →
+    (Q : Set (HexVertex × HexVertex)) ⊆ SosLocalPlanarHistory.faceTile '' A →
+    P ⊆ A →
+    ∃ E : ↥(interfacePerturbedExpandedComponents B) ≃ ↥(interfacePerturbedExpandedComponents B'),
+      (∀ D (z : ↥B), z.1 ∈ D.1 ↔ (e z).1 ∈ (E D).1) ∧
+      ∀ D, ∃ T ⊆ A,
+        (interfaceWitnessEnlargement U β M D.1 : Set _) =
+          quotientOrientedFace (tiltedTorusQuotientCarrier n a b) '' T ∧
+        (interfaceWitnessEnlargement V β M' (E D).1 : Set _) =
+          quotientOrientedFace (tiltedTorusQuotientCarrier n' a' b') '' T := by
+  obtain ⟨β₀, hβ₀⟩ := interfaceWitnessEnlargement_lift_of_chart_closure U V
+  refine ⟨β₀, ?_⟩
+  intro β hβ n a b n' a' b' M M' B B' ch ch' P hψP o r hr hn hn'
+    e paired hclosed Q hQ hQ' hQinj hQinj' hP hball hc hi hi' hs hs'
+    A hA hA' hQA hPA
+  obtain ⟨E, hE⟩ := interfaceExpandedComponents_equiv_of_chart_swap e paired hclosed hi hi'
+  have sub (D : ↥(interfacePerturbedExpandedComponents B)) : D.1 ⊆ B := by
+    obtain ⟨C, hC⟩ := (EnlargedGas.mem_mixedComponents _ _ _).mp D.2
+    rw [← hC]
+    exact EnlargedGas.mixedComponent_subset _ _ C
+  have sub' (D : ↥(interfacePerturbedExpandedComponents B')) : D.1 ⊆ B' := by
+    obtain ⟨C, hC⟩ := (EnlargedGas.mem_mixedComponents _ _ _).mp D.2
+    rw [← hC]
+    exact EnlargedGas.mixedComponent_subset _ _ C
+  refine ⟨E, hE, fun D => ?_⟩
+  let inc : ↥D.1 → ↥B := fun z => ⟨z.1, sub D z.2⟩
+  let mapped : ↥D.1 → ↥(E D).1 := fun z => ⟨(e (inc z)).1, (hE D (inc z)).mp z.2⟩
+  have hsurj : Function.Surjective mapped := by
+    intro z'
+    obtain ⟨z, hz⟩ := e.surjective ⟨z'.1, sub' (E D) z'.2⟩
+    have hz' : (e z).1 ∈ (E D).1 := by rw [hz]; exact z'.2
+    have hzv : (e z).1 = z'.1 := congrArg Subtype.val hz
+    exact ⟨⟨z.1, (hE D z).mpr hz'⟩, Subtype.ext hzv⟩
+  have hinj : Function.Injective mapped := by
+    intro z w hz
+    have hv := congrArg (fun t : ↥(E D).1 => t.1) hz
+    have he := e.injective (Subtype.ext (show (e (inc z)).1 = (e (inc w)).1 from hv) : e (inc z) = e (inc w))
+    exact Subtype.ext (show (inc z).1 = (inc w).1 from congrArg Subtype.val he)
+  let d := Equiv.ofBijective mapped ⟨hinj, hsurj⟩
+  have hconn : ((EnlargedGas.overlapGraph (@interfacePerturbedExpandedPattern n a b
+      (interfaceReferenceSurface M) (sosPhysicalImageReference_monotone M))).induce (D.1 : Set _)).Connected := by
+    obtain ⟨C, hC⟩ := (EnlargedGas.mem_mixedComponents _ _ _).mp D.2
+    rw [← hC]
+    exact EnlargedGas.mixedComponent_connected _ _ C
+  exact hβ₀ β hβ M M' D.1 (E D).1 ch ch' P hψP o r hr hn hn'
+    d (fun z => paired (inc z)) (fun z => hclosed (inc z)) Q hQ hQ' hQinj hQinj'
+    hP hball (hc.mono (sub D)) hi hi' hconn hs hs' A hA hA' hQA hPA
+
+end
+end TiltedIsing.Impl.Interface
